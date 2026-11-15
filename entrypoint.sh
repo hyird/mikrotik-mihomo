@@ -110,9 +110,19 @@ clear_quic_filter() {
 }
 
 configure_quic_filter() {
+    case "${BLOCK_QUIC:-true}" in
+        true|false) ;;
+        *) log error "BLOCK_QUIC must be true or false"; return 1 ;;
+    esac
+
     clear_quic_filter
 
-    # Always block standard HTTP/3 (QUIC) traffic on UDP port 443.
+    if [ "${BLOCK_QUIC:-true}" = "false" ]; then
+        log info "HTTP/3 (QUIC) blocking disabled"
+        return 0
+    fi
+
+    # Block standard HTTP/3 (QUIC) traffic on UDP port 443.
     if ! iptables -I FORWARD 1 -p udp --dport 443 \
         -j REJECT --reject-with icmp-port-unreachable; then
         log warn "iptables REJECT is unavailable, falling back to DROP"
