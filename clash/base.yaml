@@ -2,6 +2,7 @@ mixed-port: 7897
 allow-lan: true
 bind-address: 0.0.0.0
 mode: rule
+ipv6: false
 log-level: {log_level}
 unified-delay: true
 find-process-mode: off
@@ -14,7 +15,7 @@ tun:
   enable: true
   stack: mixed
   device: Mihomo
-  mtu: 1500
+  mtu: 1400
   auto-route: true
   auto-redirect: true
   auto-detect-interface: true
@@ -71,6 +72,7 @@ proxy-providers:
       lazy: true
       expected-status: 204
     exclude-filter: "expired|traffic|official|reset|ban"
+    exclude-type: "easytier|tailscale"
 
 proxy-groups:
   - name: "Proxy"
@@ -79,8 +81,9 @@ proxy-groups:
       - node
 
 rules:
+  - "GEOIP,PRIVATE,DIRECT,no-resolve"
   - "DOMAIN-SUFFIX,{suburl_domain},DIRECT"
-  - "GEOIP,CN,DIRECT"
+  - "GEOIP,CN,DIRECT,no-resolve"
   - "MATCH,Proxy"
 
 external-controller: 0.0.0.0:{clash_web_port}

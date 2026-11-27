@@ -23,7 +23,11 @@ curl() {
 }
 generate_clash_config
 grep -q 'name: "Proxy"' "$test_dir/clash.yaml"
-grep -q 'GEOIP,CN,DIRECT' "$test_dir/clash.yaml"
+grep -q 'ipv6: false' "$test_dir/clash.yaml"
+grep -q 'mtu: 1400' "$test_dir/clash.yaml"
+grep -q 'exclude-type: "easytier|tailscale"' "$test_dir/clash.yaml"
+grep -q 'GEOIP,PRIVATE,DIRECT,no-resolve' "$test_dir/clash.yaml"
+grep -q 'GEOIP,CN,DIRECT,no-resolve' "$test_dir/clash.yaml"
 grep -q 'MATCH,Proxy' "$test_dir/clash.yaml"
 grep -q 'url: https://example.com/sub' "$test_dir/clash.yaml"
 grep -q 'DOMAIN-SUFFIX,example.com,DIRECT' "$test_dir/clash.yaml"
