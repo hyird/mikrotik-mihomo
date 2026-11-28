@@ -9,7 +9,7 @@ find-process-mode: off
 
 profile:
   store-selected: true
-  store-fake-ip: true
+  store-fake-ip: false
 
 tun:
   enable: true

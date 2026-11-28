@@ -25,6 +25,7 @@ generate_clash_config
 grep -q 'name: "Proxy"' "$test_dir/clash.yaml"
 grep -q 'ipv6: false' "$test_dir/clash.yaml"
 grep -q 'mtu: 1400' "$test_dir/clash.yaml"
+grep -q 'store-fake-ip: false' "$test_dir/clash.yaml"
 grep -q 'exclude-type: "easytier|tailscale"' "$test_dir/clash.yaml"
 grep -q 'GEOIP,PRIVATE,DIRECT,no-resolve' "$test_dir/clash.yaml"
 grep -q 'GEOIP,CN,DIRECT,no-resolve' "$test_dir/clash.yaml"
