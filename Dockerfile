@@ -14,6 +14,7 @@ RUN set -eux; \
     mkdir -p \
         /rootfs/etc/mihomo/ui \
         /rootfs/opt/mihomo \
+        /rootfs/run/mihomo \
         /rootfs/usr/local/bin; \
     if [ "$MIHOMO_VERSION" = "latest" ]; then \
         MIHOMO_VERSION="$(curl -fsSL https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | grep 'tag_name' | cut -d'"' -f4)"; \
@@ -64,7 +65,9 @@ COPY --from=assets /rootfs/ /
 
 ENV PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/mihomo/scripts" \
     CLASH_CONFIG="/etc/mihomo" \
-    CLASH_HOME="/etc/mihomo" \
+    CLASH_CONFIG_DIR="/etc/mihomo" \
+    CLASH_RUNTIME_DIR="/run/mihomo" \
+    CLASH_HOME="/run/mihomo" \
     TZ="${RUNTIME_TZ}"
 
 WORKDIR /opt/mihomo

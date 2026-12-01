@@ -25,6 +25,10 @@ services:
       - LOG_LEVEL=error
       - BLOCK_QUIC=true # Set to false to allow UDP/443 forwarding.
       - SUBURL=https://example.com/subscribe
+      - CLASH_RUNTIME_DIR=/run/mihomo
       - TZ=Asia/Shanghai
+
+    tmpfs:
+      - /run:size=32m,mode=0755
 
     restart: unless-stopped

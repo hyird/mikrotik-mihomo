@@ -8,7 +8,7 @@ unified-delay: true
 find-process-mode: off
 
 profile:
-  store-selected: true
+  store-selected: false
   store-fake-ip: false
 
 tun:

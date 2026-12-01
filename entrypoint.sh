@@ -131,7 +131,25 @@ configure_quic_filter() {
     log info "HTTP/3 (QUIC) blocking enabled on UDP/443 traffic through iptables"
 }
 
+normalize_dir_path() {
+    case "$1" in
+        /) printf '%s' "/" ;;
+        *) printf '%s' "${1%/}" ;;
+    esac
+}
+
+get_config_dir() {
+    normalize_dir_path "${CLASH_CONFIG_DIR:-/etc/mihomo}"
+}
+
+get_runtime_dir() {
+    normalize_dir_path "${CLASH_RUNTIME_DIR:-/run/mihomo}"
+}
+
 load_config() {
+    export CLASH_CONFIG_DIR="$(get_config_dir)"
+    export CLASH_RUNTIME_DIR="$(get_runtime_dir)"
+    export TMPDIR="$CLASH_RUNTIME_DIR/tmp"
     export FAKE_CIDR="${FAKE_CIDR:-198.18.0.0/16}"
     export CLASH_WEB_PORT="${CLASH_WEB_PORT:-80}"
     export CLASH_WEB_PASSWORD="${CLASH_WEB_PASSWORD:-}"
@@ -144,15 +162,62 @@ load_config() {
     fi
 
     log info "Configuration loaded"
+    log info "Config Dir (read-only): $CLASH_CONFIG_DIR"
+    log info "Runtime Dir (writable): $CLASH_RUNTIME_DIR"
     log info "FakeIP CIDR: $FAKE_CIDR"
     log info "Clash Web Port: $CLASH_WEB_PORT"
     log info "Log Level: $LOG_LEVEL"
     log info "Default Web UI backend: $DEFAULT_BACKEND_URL"
 }
 
+link_runtime_assets() {
+    local config_dir=$1
+    local runtime_dir=$2
+    local asset
+    local src
+    local name
+
+    for asset in country.mmdb Country.mmdb geoip.dat geosite.dat geoip.metadb ASN.mmdb; do
+        src="$config_dir/$asset"
+        if [ -e "$src" ] || [ -L "$src" ]; then
+            ln -snf "$src" "$runtime_dir/$asset"
+        fi
+    done
+
+    if [ -d "$config_dir/ui/xd" ]; then
+        mkdir -p "$runtime_dir/ui/xd"
+        for src in "$config_dir/ui/xd"/* "$config_dir/ui/xd"/.[!.]* "$config_dir/ui/xd"/..?*; do
+            [ -e "$src" ] || [ -L "$src" ] || continue
+            name="${src##*/}"
+            if [ "$name" = "config.js" ]; then
+                continue
+            fi
+            ln -snf "$src" "$runtime_dir/ui/xd/$name"
+        done
+    fi
+}
+
+prepare_runtime() {
+    local config_dir
+    local runtime_dir
+
+    config_dir="$(get_config_dir)"
+    runtime_dir="$(get_runtime_dir)"
+
+    mkdir -p "$runtime_dir" "$runtime_dir/tmp" "$runtime_dir/proxies"
+    export TMPDIR="$runtime_dir/tmp"
+
+    if [ "$runtime_dir" != "$config_dir" ]; then
+        link_runtime_assets "$config_dir" "$runtime_dir"
+    fi
+}
+
 configure_web_ui() {
-    local clash_config_dir="${CLASH_CONFIG_DIR:-/etc/mihomo}"
-    local target_ui_dir="$clash_config_dir/ui/xd"
+    local runtime_dir
+    local target_ui_dir
+
+    runtime_dir="$(get_runtime_dir)"
+    target_ui_dir="$runtime_dir/ui/xd"
 
     if [ ! -d "$target_ui_dir" ]; then
         log warn "MetaCubeXD web UI not found"
@@ -166,6 +231,7 @@ configure_web_ui() {
         default_backend_js="\"$(escape_js_string "$DEFAULT_BACKEND_URL")\""
     fi
 
+    rm -f "$target_ui_dir/config.js"
     cat > "$target_ui_dir/config.js" << EOF
 window.__METACUBEXD_CONFIG__ = {
   defaultBackendURL: $default_backend_js,
@@ -213,18 +279,31 @@ preserve_user_groups_and_rules() {
 }
 
 generate_clash_config() {
-    local clash_config_dir="${CLASH_CONFIG_DIR:-/etc/mihomo}"
-    local base_yaml="$clash_config_dir/base.yaml"
-    local output_yaml="$clash_config_dir/clash.yaml"
-    local fallback_yaml="$clash_config_dir/config.yaml"
+    local config_dir
+    local runtime_dir
+    local base_yaml
+    local config_clash_yaml
+    local output_yaml
+    local fallback_yaml
+    local existing_yaml=""
+
+    config_dir="$(get_config_dir)"
+    runtime_dir="$(get_runtime_dir)"
+    base_yaml="$config_dir/base.yaml"
+    config_clash_yaml="$config_dir/clash.yaml"
+    output_yaml="$runtime_dir/clash.yaml"
+    fallback_yaml="$config_dir/config.yaml"
+
+    mkdir -p "$runtime_dir"
 
     if [ -f "$base_yaml" ]; then
         log info "Generating Clash configuration from base.yaml"
         local generated_yaml
         local merged_yaml
-        generated_yaml="$(mktemp "$clash_config_dir/.clash-generated.XXXXXX")"
-        merged_yaml="$(mktemp "$clash_config_dir/.clash-merged.XXXXXX")"
-        cp -p "$base_yaml" "$generated_yaml"
+        generated_yaml="$(mktemp "$runtime_dir/.clash-generated.XXXXXX")"
+        merged_yaml="$(mktemp "$runtime_dir/.clash-merged.XXXXXX")"
+        cp "$base_yaml" "$generated_yaml"
+        chmod 0644 "$generated_yaml"
         sed -i "s|{fake_cidr}|$FAKE_CIDR|g" "$generated_yaml"
         sed -i "s|{clash_web_port}|$CLASH_WEB_PORT|g" "$generated_yaml"
         sed -i "s|{log_level}|$LOG_LEVEL|g" "$generated_yaml"
@@ -253,11 +332,18 @@ generate_clash_config() {
             # Remove suburl_domain placeholder lines when no SUBURL is set
             sed -i '/{suburl_domain}/d' "$generated_yaml"
         fi
+
         if [ -f "$output_yaml" ]; then
-            cp -p "$output_yaml" "$merged_yaml"
-            preserve_user_groups_and_rules "$output_yaml" "$generated_yaml" "$merged_yaml"
+            existing_yaml="$output_yaml"
+        elif [ "$runtime_dir" != "$config_dir" ] && [ -f "$config_clash_yaml" ]; then
+            existing_yaml="$config_clash_yaml"
+        fi
+
+        if [ -n "$existing_yaml" ]; then
+            preserve_user_groups_and_rules "$existing_yaml" "$generated_yaml" "$merged_yaml"
+            chmod 0644 "$merged_yaml"
             mv "$merged_yaml" "$output_yaml"
-            log info "Preserved existing proxy-groups and rules"
+            log info "Preserved existing proxy-groups and rules from $existing_yaml"
         else
             mv "$generated_yaml" "$output_yaml"
         fi
@@ -270,20 +356,30 @@ generate_clash_config() {
         return 0
     fi
 
-    if [ -f "$fallback_yaml" ]; then
-        log warn "base.yaml/clash.yaml not found, using config.yaml as clash.yaml"
-        cp "$fallback_yaml" "$output_yaml"
+    if [ "$runtime_dir" != "$config_dir" ] && [ -f "$config_clash_yaml" ]; then
+        log warn "base.yaml not found, using $config_clash_yaml"
+        cp "$config_clash_yaml" "$output_yaml"
+        chmod 0644 "$output_yaml"
         return 0
     fi
 
-    log error "No usable Clash configuration found under $clash_config_dir"
+    if [ -f "$fallback_yaml" ]; then
+        log warn "base.yaml/clash.yaml not found, using config.yaml as clash.yaml"
+        cp "$fallback_yaml" "$output_yaml"
+        chmod 0644 "$output_yaml"
+        return 0
+    fi
+
+    log error "No usable Clash configuration found under $config_dir"
     return 1
 }
 
 start_clash() {
     local config_path=$1
-    local clash_config_dir="${CLASH_CONFIG_DIR:-/etc/mihomo}"
+    local runtime_dir
     local existing_pid
+
+    runtime_dir="$(get_runtime_dir)"
 
     if [ ! -f "$config_path" ]; then
         log error "Clash configuration file not found: $config_path"
@@ -298,7 +394,7 @@ start_clash() {
     fi
 
     log info "Starting Clash core..."
-    clash -d "$clash_config_dir" -f "$config_path" &
+    clash -d "$runtime_dir" -f "$config_path" &
     CLASH_PID="$!"
     log info "Clash process started with PID $CLASH_PID"
 }
@@ -319,10 +415,11 @@ main() {
 
     init_system
     load_config
+    prepare_runtime
     configure_quic_filter
     configure_web_ui
     generate_clash_config
-    start_clash "${CLASH_CONFIG_DIR:-/etc/mihomo}/clash.yaml"
+    start_clash "$(get_runtime_dir)/clash.yaml"
 
     log info "========================================="
     log info "Mihomo startup completed!"
