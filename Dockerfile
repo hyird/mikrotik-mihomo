@@ -75,6 +75,4 @@ ENV PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/miho
     CLASH_HOME="/run/mihomo" \
     TZ="${RUNTIME_TZ}"
 
-WORKDIR /opt/mihomo
-
 ENTRYPOINT ["/opt/mihomo/entrypoint.sh"]
