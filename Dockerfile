@@ -43,15 +43,14 @@ RUN set -eux; \
 COPY clash/ /rootfs/etc/mihomo/
 COPY --chmod=755 entrypoint.sh /rootfs/opt/mihomo/entrypoint.sh
 
-FROM alpine:latest
+FROM alpine:latest AS rootfs
 
 ARG RUNTIME_TZ=Asia/Shanghai
 
 RUN set -eux; \
     apk add --no-cache \
         ca-certificates-bundle \
-        iptables \
-        tini; \
+        iptables; \
     apk add --no-cache --virtual .tzdata tzdata; \
     tz_dir="$(dirname "$RUNTIME_TZ")"; \
     cp "/usr/share/zoneinfo/$RUNTIME_TZ" /tmp/localtime; \
@@ -63,6 +62,12 @@ RUN set -eux; \
 
 COPY --from=assets /rootfs/ /
 
+FROM scratch
+
+ARG RUNTIME_TZ=Asia/Shanghai
+
+COPY --from=rootfs / /
+
 ENV PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/mihomo/scripts" \
     CLASH_CONFIG="/etc/mihomo" \
     CLASH_CONFIG_DIR="/etc/mihomo" \
@@ -72,5 +77,4 @@ ENV PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/miho
 
 WORKDIR /opt/mihomo
 
-ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["/opt/mihomo/entrypoint.sh"]
+ENTRYPOINT ["/opt/mihomo/entrypoint.sh"]

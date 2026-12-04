@@ -401,7 +401,10 @@ start_clash() {
 
 cleanup() {
     log info "Shutting down..."
-    kill -- -$$ 2>/dev/null || true
+    if [ -n "${CLASH_PID:-}" ]; then
+        kill -TERM "$CLASH_PID" 2>/dev/null || true
+        wait "$CLASH_PID" 2>/dev/null || true
+    fi
     exit 0
 }
 
