@@ -41,38 +41,58 @@ RUN set -eux; \
     rm -rf /tmp/mihomo /tmp/ui /tmp/ui.zip
 
 COPY clash/ /rootfs/etc/mihomo/
-COPY --chmod=755 entrypoint.sh /rootfs/opt/mihomo/entrypoint.sh
 
 FROM alpine:latest AS rootfs
 
 ARG RUNTIME_TZ=Asia/Shanghai
 
+COPY entrypoint.cpp /src/entrypoint.cpp
+
 RUN set -eux; \
     apk add --no-cache \
+        busybox-static \
         ca-certificates-bundle \
-        iptables; \
-    apk add --no-cache --virtual .tzdata tzdata; \
-    tz_dir="$(dirname "$RUNTIME_TZ")"; \
-    cp "/usr/share/zoneinfo/$RUNTIME_TZ" /tmp/localtime; \
-    apk del .tzdata; \
-    mkdir -p "/usr/share/zoneinfo/$tz_dir"; \
-    mv /tmp/localtime "/usr/share/zoneinfo/$RUNTIME_TZ"; \
-    ln -sf "/usr/share/zoneinfo/$RUNTIME_TZ" /etc/localtime; \
-    rm -rf /tmp/* /var/cache/apk/*
+        g++ \
+        tzdata; \
+    mkdir -p \
+        /out/bin \
+        /out/dev \
+        /out/etc/ssl/certs \
+        /out/opt/mihomo \
+        /out/proc \
+        /out/root \
+        /out/run/mihomo \
+        /out/sys \
+        /out/tmp \
+        "/out/usr/share/zoneinfo/$(dirname "$RUNTIME_TZ")"; \
+    chmod 1777 /out/tmp; \
+    g++ -std=c++17 -Os -s -static -fno-exceptions -fno-rtti -Wall -Wextra -Werror \
+        /src/entrypoint.cpp -o /out/opt/mihomo/entrypoint; \
+    install -m 0755 /bin/busybox.static /out/bin/busybox; \
+    for applet in sh ash ls cat ps ip ping grep vi rm cp mv mkdir ln chmod kill env \
+                  head tail find df du free netstat wget awk sed tr cut wc sleep date \
+                  uname hostname id whoami mount umount sysctl touch echo printf test '['; do \
+        ln -sf busybox "/out/bin/$applet"; \
+    done; \
+    cp /etc/ssl/certs/ca-certificates.crt /out/etc/ssl/certs/ca-certificates.crt; \
+    cp "/usr/share/zoneinfo/$RUNTIME_TZ" "/out/usr/share/zoneinfo/$RUNTIME_TZ"; \
+    ln -sf "/usr/share/zoneinfo/$RUNTIME_TZ" /out/etc/localtime; \
+    printf 'root:x:0:0:root:/root:/bin/sh\n' > /out/etc/passwd; \
+    printf 'root:x:0:\n' > /out/etc/group
 
-COPY --from=assets /rootfs/ /
+COPY --from=assets /rootfs/ /out/
 
 FROM scratch
 
 ARG RUNTIME_TZ=Asia/Shanghai
 
-COPY --from=rootfs / /
+COPY --from=rootfs /out/ /
 
-ENV PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/mihomo/scripts" \
+ENV PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     CLASH_CONFIG="/etc/mihomo" \
     CLASH_CONFIG_DIR="/etc/mihomo" \
     CLASH_RUNTIME_DIR="/run/mihomo" \
     CLASH_HOME="/run/mihomo" \
     TZ="${RUNTIME_TZ}"
 
-ENTRYPOINT ["/opt/mihomo/entrypoint.sh"]
+ENTRYPOINT ["/opt/mihomo/entrypoint"]
