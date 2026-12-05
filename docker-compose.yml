@@ -23,7 +23,7 @@ services:
       - FAKE_CIDR6=fdfe:dcba:9876::1/64
       - CLASH_WEB_PORT=80
       - DEFAULT_BACKEND_URL=auto
-      - LOG_LEVEL=error
+      - LOG_LEVEL=info
       - SUBURL=https://example.com/subscribe
       - CLASH_RUNTIME_DIR=/run/mihomo
       - TZ=Asia/Shanghai

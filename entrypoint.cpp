@@ -30,7 +30,7 @@ struct Config {
     std::string default_backend_url;
 };
 
-int g_log_threshold = 3;  // error
+int g_log_threshold = 1;  // info
 
 std::string get_env_str(const char* name, const char* fallback = "") {
     const char* val = std::getenv(name);
@@ -43,7 +43,7 @@ std::string normalize_log_level(const std::string& raw) {
     if (raw == "warn" || raw == "warning") return "warning";
     if (raw == "error") return "error";
     if (raw == "silent") return "silent";
-    return "error";
+    return "info";
 }
 
 int log_level_rank(const std::string& level) {
@@ -52,7 +52,7 @@ int log_level_rank(const std::string& level) {
     if (level == "warn" || level == "warning") return 2;
     if (level == "error") return 3;
     if (level == "silent") return 4;
-    return 3;
+    return 1;
 }
 
 void log_msg(const char* level, const char* fmt, ...) {
@@ -296,7 +296,7 @@ std::string detect_backend_url(const std::string& web_port) {
 }
 
 bool load_config(Config& cfg) {
-    cfg.log_level = normalize_log_level(get_env_str("LOG_LEVEL", "error"));
+    cfg.log_level = normalize_log_level(get_env_str("LOG_LEVEL", "info"));
     g_log_threshold = log_level_rank(cfg.log_level);
 
     cfg.config_dir = normalize_dir_path(get_env_str("CLASH_CONFIG_DIR", "/etc/mihomo"));
