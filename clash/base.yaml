@@ -1,8 +1,8 @@
 mixed-port: 7897
 allow-lan: true
-bind-address: 0.0.0.0
+bind-address: "*"
 mode: rule
-ipv6: false
+ipv6: true
 log-level: {log_level}
 unified-delay: true
 find-process-mode: off
@@ -35,6 +35,7 @@ sniffer:
 
 dns:
   enable: true
+  ipv6: true
   listen: :53
   enhanced-mode: fake-ip
   fake-ip-range: {fake_cidr}

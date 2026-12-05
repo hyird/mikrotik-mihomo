@@ -137,6 +137,9 @@ void init_system() {
     write_proc_sysctl("/proc/sys/net/ipv4/conf/all/route_localnet", "1\n", true);
     write_proc_sysctl("/proc/sys/net/ipv4/conf/all/send_redirects", "0\n", true);
     write_proc_sysctl("/proc/sys/net/ipv4/conf/all/rp_filter", "0\n", false);
+    write_proc_sysctl("/proc/sys/net/ipv6/conf/all/disable_ipv6", "0\n", false);
+    write_proc_sysctl("/proc/sys/net/ipv6/conf/default/disable_ipv6", "0\n", false);
+    write_proc_sysctl("/proc/sys/net/ipv6/conf/all/forwarding", "1\n", false);
     log_msg("info", "System configuration completed");
 }
 
