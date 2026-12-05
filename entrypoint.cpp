@@ -22,6 +22,7 @@ struct Config {
     std::string config_dir;
     std::string runtime_dir;
     std::string fake_cidr;
+    std::string fake_cidr6;
     std::string web_port;
     std::string web_password;
     std::string suburl;
@@ -302,6 +303,8 @@ bool load_config(Config& cfg) {
     cfg.runtime_dir = normalize_dir_path(get_env_str("CLASH_RUNTIME_DIR", "/run/mihomo"));
     cfg.fake_cidr = get_env_str("FAKE_CIDR", "198.18.0.0/16");
     if (cfg.fake_cidr.empty()) cfg.fake_cidr = "198.18.0.0/16";
+    cfg.fake_cidr6 = get_env_str("FAKE_CIDR6", "fdfe:dcba:9876::1/64");
+    if (cfg.fake_cidr6.empty()) cfg.fake_cidr6 = "fdfe:dcba:9876::1/64";
     cfg.web_port = get_env_str("CLASH_WEB_PORT", "80");
     if (cfg.web_port.empty()) cfg.web_port = "80";
     cfg.web_password = get_env_str("CLASH_WEB_PASSWORD", "");
@@ -319,6 +322,7 @@ bool load_config(Config& cfg) {
     log_msg("info", "Config Dir (read-only): %s", cfg.config_dir.c_str());
     log_msg("info", "Runtime Dir (writable): %s", cfg.runtime_dir.c_str());
     log_msg("info", "FakeIP CIDR: %s", cfg.fake_cidr.c_str());
+    log_msg("info", "FakeIP6 CIDR: %s", cfg.fake_cidr6.c_str());
     log_msg("info", "Clash Web Port: %s", cfg.web_port.c_str());
     log_msg("info", "Log Level: %s", cfg.log_level.c_str());
     log_msg("info", "Default Web UI backend: %s", cfg.default_backend_url.c_str());
@@ -584,6 +588,7 @@ bool generate_clash_config(const Config& cfg) {
         generated_lines.reserve(base_lines.size());
         for (std::string line : base_lines) {
             replace_all(line, "{fake_cidr}", cfg.fake_cidr);
+            replace_all(line, "{fake_cidr6}", cfg.fake_cidr6);
             replace_all(line, "{clash_web_port}", cfg.web_port);
             replace_all(line, "{log_level}", cfg.log_level);
 

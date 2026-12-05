@@ -39,6 +39,7 @@ dns:
   listen: :53
   enhanced-mode: fake-ip
   fake-ip-range: {fake_cidr}
+  fake-ip-range6: {fake_cidr6}
   fake-ip-filter:
     - "*.lan"
     - "*.local"
